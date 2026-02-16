@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Süt Toplama Cihazı</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    h1, h2 { color: #333; }
+    .card { border: 1px solid #ccc; padding: 16px; margin-top: 20px; border-radius: 8px; box-shadow: 2px 2px 5px rgba(0,0,0,0.1); }
+    .status-item { margin-bottom: 8px; }
+    form { margin-top: 10px; }
+    input[type="text"], input[type="submit"] {
+      width: calc(100% - 22px);
+      padding: 10px;
+      margin-bottom: 10px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+    }
+    input[type="submit"] {
+      background-color: #4CAF50;
+      color: white;
+      cursor: pointer;
+      width: 100%;
+    }
+    input[type="submit"]:hover { background-color: #45a049; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+    }
+    th { background-color: #f2f2f2; }
+  </style>
+</head>
+<body>
+  <h1>Süt Toplama Cihazı Yönetim Paneli</h1>
+
+  <div class="card">
+    <h2>Cihaz Durumu</h2>
+    <div class="status-item">Cihaz Isısı: <span id="temp">--</span> &deg;C</div>
+    <div class="status-item">RAM Kullanımı: <span id="ram">--</span> %</div>
+    <div class="status-item">SD Kart Doluluk Oranı: <span id="sd">--</span> %</div>
+  </div>
+
+  <div class="card">
+    <h2>Müşteri Yönetimi</h2>
+    <form id="addCustomerForm">
+      <h3>Yeni Müşteri Ekle</h3>
+      <input type="text" id="name" placeholder="Müşteri Adı Soyadı" required>
+      <input type="text" id="address" placeholder="Adres" required>
+      <input type="text" id="phone" placeholder="Telefon Numarası" required>
+      <input type="submit" value="Müşteriyi Kaydet">
+    </form>
+
+    <h3>Mevcut Müşteriler</h3>
+    <table id="customerTable">
+      <thead>
+        <tr>
+          <th>Adı Soyadı</th>
+          <th>Adres</th>
+          <th>Telefon</th>
+          <th>İşlemler</th>
+        </tr>
+      </thead>
+      <tbody id="customerList">
+        <!-- Müşteri verileri buraya eklenecek -->
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    // Cihaz durumu scripti
+    function getStatus() {
+      fetch('/api/status')
+        .then(response => response.json())
+        .then(data => {
+          document.getElementById('temp').innerText = data.temperature;
+          document.getElementById('ram').innerText = data.ram_usage;
+          document.getElementById('sd').innerText = data.sd_card_usage;
+        })
+        .catch(error => console.error('Cihaz durumu alınırken hata:', error));
+    }
+
+    // --- Müşteri Yönetimi Script'leri ---
+
+    const customerTableBody = document.getElementById('customerList');
+    const addCustomerForm = document.getElementById('addCustomerForm');
+
+    // Müşteri listesini API'den alıp tabloyu doldurur
+    function getCustomers() {
+      fetch('/api/customers')
+        .then(response => response.json())
+        .then(customers => {
+          customerTableBody.innerHTML = ''; // Tabloyu temizle
+          customers.forEach(customer => {
+            const row = `<tr>
+              <td>${customer.name}</td>
+              <td>${customer.address}</td>
+              <td>${customer.phone}</td>
+              <td>
+                <button onclick="addMilkRecord('${customer.id}')">Süt Ekle</button>
+                <button onclick="editCustomer('${customer.id}')">Düzenle</button>
+                <button onclick="deleteCustomer('${customer.id}')">Sil</button>
+              </td>
+            </tr>`;
+            customerTableBody.innerHTML += row;
+          });
+        })
+        .catch(error => console.error('Müşteriler alınırken hata:', error));
+    }
+
+    // Yeni müşteri ekleme formunu yönetir
+    addCustomerForm.addEventListener('submit', function(event) {
+      event.preventDefault();
+
+      const name = document.getElementById('name').value;
+      const address = document.getElementById('address').value;
+      const phone = document.getElementById('phone').value;
+
+      fetch('/api/customers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ name, address, phone }),
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.status === 'success') {
+          addCustomerForm.reset(); // Formu temizle
+          getCustomers(); // Listeyi yenile
+        }
+      })
+      .catch(error => console.error('Müşteri eklenirken hata:', error));
+    });
+
+    // Müşteriyi siler
+    function deleteCustomer(id) {
+      if (confirm('Bu müşteriyi silmek istediğinizden emin misiniz?')) {
+        fetch(`/api/customers?id=${id}`, {
+          method: 'DELETE',
+        })
+        .then(response => response.json())
+        .then(data => {
+          if (data.status === 'success') {
+            getCustomers(); // Listeyi yenile
+          }
+        })
+        .catch(error => console.error('Müşteri silinirken hata:', error));
+      }
+    }
+
+    // Müşteri düzenleme fonksiyonu (gelecekte eklenecek)
+    function editCustomer(id) {
+      alert('Düzenleme özelliği henüz eklenmedi. Müşteri ID: ' + id);
+    }
+
+    // Yeni süt kaydı ekler
+    function addMilkRecord(customerId) {
+      const amountStr = prompt("Lütfen eklenecek süt miktarını girin (litre):");
+      if (amountStr) {
+        const amount = parseFloat(amountStr);
+        if (!isNaN(amount) && amount > 0) {
+          fetch('/api/records', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ customerId: customerId, amount: amount }),
+          })
+          .then(response => response.json())
+          .then(data => {
+            if (data.status === 'success') {
+              alert('Süt kaydı başarıyla eklendi!');
+            }
+          })
+          .catch(error => console.error('Süt kaydı eklenirken hata:', error));
+        } else {
+          alert('Geçersiz miktar girdiniz. Lütfen pozitif bir sayı girin.');
+        }
+      }
+    }
+
+    // Sayfa yüklendiğinde hem durumu hem de müşterileri yükle
+    document.addEventListener('DOMContentLoaded', () => {
+        getStatus();
+        getCustomers();
+    });
+    setInterval(getStatus, 5000);
+
+  </script>
+</body>
+</html>
